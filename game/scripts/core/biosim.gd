@@ -24,6 +24,7 @@ const CRITICAL_PENALTY := 0.6
 var needs := {"hunger": 0.8, "sleep": 0.85, "energy": 0.85, "hygiene": 0.9, "fun": 0.7}
 var asleep := false
 var coins := 30
+var plug_owned := false
 var country_id: String = "florida"
 ## Segundos acumulados hacia el próximo ingreso y la próxima ración, y hora Unix hasta la que
 ## ya se ha cobrado (evita cobrar dos veces moviendo el reloj del sistema).
@@ -322,6 +323,7 @@ func to_dict() -> Dictionary:
 		"needs": needs.duplicate(),
 		"asleep": asleep,
 		"coins": coins,
+		"plug_owned": plug_owned,
 		"country_id": country_id,
 		"country_stipend_t": country_stipend_t,
 		"country_ration_t": country_ration_t,
@@ -343,6 +345,7 @@ func from_dict(d: Dictionary) -> void:
 			needs[need] = clampf(_sane(saved[need]), 0.0, 1.0)
 	asleep = bool(d.get("asleep", false))
 	coins = maxi(0, int(d.get("coins", coins)))
+	plug_owned = bool(d.get("plug_owned", false))
 	var cid_raw: Variant = d.get("country_id", CountriesConfig.DEFAULT_ID)
 	set_country(cid_raw if cid_raw is String else CountriesConfig.DEFAULT_ID)
 	country_stipend_t = clampf(_sane_zero(d.get("country_stipend_t", 0.0)), 0.0, 3600.0)

@@ -510,6 +510,7 @@ func _spawn_human(id: String) -> void:
 		human.queue_free()
 	character_id = id
 	human = Human.new()
+	human.set_plug(sim.plug_owned)
 	human.name = "Human_" + id
 	add_child(human)
 	human.setup(id)
@@ -3217,6 +3218,12 @@ func buy_shop_item(item_id: String, price: int) -> void:
 	elif _is_phone_item(item_id):
 		_sync_phone_unlock()
 		hud.say("¡Celular activo en tu HUD!", 1.8)
+	elif item_id == "sex_plug_rosa":
+		sim.plug_owned = true
+		if human:
+			human.set_plug(true)
+		hud.pc_overlay.show_delivery()
+		hud.say("¡Plug rosa comprado! El repartidor va en camino", 1.8)
 	elif item_id.begins_with("ropa_"):
 		Wardrobe.shop_owned = owned_items.duplicate()
 		hud.say("¡Comprado! Ya está en tu armario", 1.8)

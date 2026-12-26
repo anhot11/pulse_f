@@ -249,6 +249,12 @@ var _gait_k := 0.0  # amplitud del rodamiento del pie según la velocidad
 var _gait_dt := 0.0
 var _stance_half := 0.0  # semiseparación de los tobillos (m)
 var _leg_drop := 0.0  # descenso de pelvis para que la pierna de apoyo alcance el suelo
+## Plug de la Sex Shop: malla low-poly y pulso ocasional de «apriete» (sin motor físico).
+var _plug_on := false
+var _plug: Node3D
+var _plug_rng := RandomNumberGenerator.new()
+var _clench_t := -1.0
+var _clench_next := 4.0
 var _foot_swing := PackedFloat32Array([-1.0, -1.0])  # -1 apoyo, -2 apoyo sin paso, 0..1 vuelo
 var _foot_f0 := PackedFloat32Array([0.0, 0.0])
 var _foot_pos := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
@@ -1948,6 +1954,76 @@ func _process_body(delta: float) -> void:
 	elif _mannequin:
 		var breath := sin(_t * TAU / 4.0)
 		_mannequin.scale = Vector3(1.0, 1.0 + breath * 0.008, 1.0 + breath * 0.012)
+	_update_plug(delta)
+
+
+# --- Plug de la Sex Shop -------------------------------------------------------------------
+
+## Activa o apaga el plug (compra en la Sex Shop o cargado de una partida antigua).
+func set_plug(on: bool) -> void:
+	_plug_on = on
+	if on and _plug == null:
+		_plug_rng.randomize()
+		_plug = _make_plug()
+		add_child(_plug)
+	if _plug != null:
+		_plug.visible = on
+
+
+## Malla low-poly barata: bulbo rosa y vástago metálico, sin texturas que decodificar.
+func _make_plug() -> Node3D:
+	var root := Node3D.new()
+	root.name = "PlugRosa"
+	var bulb := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.035
+	sm.height = 0.068
+	sm.radial_segments = 12
+	sm.rings = 8
+	bulb.mesh = sm
+	var mb := StandardMaterial3D.new()
+	mb.albedo_color = Color("e75480")
+	mb.metallic = 0.1
+	mb.roughness = 0.35
+	bulb.material_override = mb
+	root.add_child(bulb)
+	var stem := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.011
+	cm.bottom_radius = 0.019
+	cm.height = 0.05
+	cm.radial_segments = 10
+	stem.mesh = cm
+	var ms := StandardMaterial3D.new()
+	ms.albedo_color = Color("c8ccd4")
+	ms.metallic = 0.8
+	ms.roughness = 0.25
+	stem.material_override = ms
+	stem.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	stem.position = Vector3(0.0, -0.012, -0.03)
+	root.add_child(stem)
+	return root
+
+
+## Pulso ocasional: el plug late y se desliza un poco atrás/adelante como un apriete suave.
+func _update_plug(delta: float) -> void:
+	if not _plug_on or _plug == null:
+		return
+	if _clench_t < 0.0:
+		_clench_next -= delta
+		if _clench_next <= 0.0:
+			_clench_t = 0.0
+			_clench_next = _plug_rng.randf_range(3.5, 7.0)
+			Sfx.play("spank", -10.0, 1.0)
+	else:
+		_clench_t += delta
+		if _clench_t > 0.7:
+			_clench_t = -1.0
+	var k := sin(clampf(_clench_t / 0.7, 0.0, 1.0) * PI) if _clench_t >= 0.0 else 0.0
+	var fwd := Vector3(sin(_yaw), 0.0, cos(_yaw))
+	_plug.position = pelvis_local(0.0) - fwd * (0.085 + 0.012 * k) + Vector3(0.0, 0.02, 0.0)
+	_plug.scale = Vector3.ONE * (1.0 + 0.12 * k)
+	_plug.rotation = Vector3(0.0, _yaw, 0.0)
 
 
 # --- Gatear --------------------------------------------------------------------------------

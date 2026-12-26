@@ -118,13 +118,14 @@ const STORE_APPS := [
 	},
 ]
 
-const BROWSER_TABS := ["tienda", "autos", "celulares", "casino", "noticias", "juegos", "salud", "proveedor"]
+const BROWSER_TABS := ["tienda", "autos", "celulares", "casino", "noticias", "juegos", "salud", "google", "proveedor"]
 
 const BROWSER_SITES := {
 	"tienda": {"url": "https://tienda.xp", "title": "Tienda Pulse", "tab": "Tienda", "country_key": "shop"},
 	"autos": {"url": "https://autos-pulse.xp", "title": "Pulse Autos", "tab": "Autos", "country_key": "browser"},
 	"celulares": {"url": "https://celulares.xp", "title": "Pulse Mobile", "tab": "Celulares", "country_key": "shop"},
 	"casino": {"url": "https://casino-xp.xp", "title": "Tragaperras Web", "tab": "Casino", "country_key": "slots"},
+	"google": {"url": "https://www.google.xp", "title": "Google", "tab": "Google", "country_key": "browser"},
 	"noticias": {"url": "https://noticias.xp", "title": "Noticias Pulse", "tab": "Noticias", "country_key": "news"},
 	"juegos": {"url": "https://juegos.xp", "title": "Juegos Pulse", "tab": "Juegos", "country_key": "games"},
 	"salud": {"url": "https://salud.xp", "title": "Salud & Gym", "tab": "Salud", "country_key": "health"},
@@ -137,6 +138,7 @@ const NOTEPAD_BOOKMARKS := [
 	{"site": "celulares", "url": "https://celulares.xp", "desc": "Tienda oficial de los 3 smartphones Pulse"},
 	{"site": "tienda", "url": "https://tienda.xp", "desc": "Ropa, muebles, deco y pestaña Decoración"},
 	{"site": "casino", "url": "https://casino-xp.xp", "desc": "Tragaperras Web de 3 rodillos (Día / Noche)"},
+	{"site": "google", "url": "https://www.google.xp", "desc": "Buscador Google con su favicon oficial 2025", "icon": "res://assets/ui/icons/google_fav.png"},
 	{"site": "noticias", "url": "https://noticias.xp", "desc": "Clima, moda y novedades de la casa"},
 	{"site": "juegos", "url": "https://juegos.xp", "desc": "Pulse Brick, baile en sala y patio"},
 	{"site": "salud", "url": "https://salud.xp", "desc": "Peso, calorías, ánimo y acceso al Gym"},
@@ -188,6 +190,7 @@ const SHOP_CATS := [
 	["mueble", "Muebles"],
 	["deco", "Deco"],
 	["decoracion", "Decoración"],
+	["sex_shop", "Sex Shop"],
 ]
 
 const DECOR_ROOMS := {
@@ -203,6 +206,7 @@ const CAT_BADGES := {
 	"telefono": ["Teléfono", Color("2f7fd6")],
 	"mueble": ["Mueble", Color("a5672c")],
 	"deco": ["Deco", Color("2f9464")],
+	"sex_shop": ["Sex Shop", Color("e0559a")],
 }
 
 const NEWS := [
@@ -1554,6 +1558,19 @@ func _fill_notepad() -> void:
 		var row := VBoxContainer.new()
 		row.add_theme_constant_override("separation", 1)
 
+		var head := HBoxContainer.new()
+		head.add_theme_constant_override("separation", 8)
+		row.add_child(head)
+		var icon_path: String = str(bm.get("icon", ""))
+		if icon_path != "":
+			var fic := TextureRect.new()
+			fic.texture = load(icon_path)
+			fic.custom_minimum_size = Vector2(26, 26)
+			fic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			fic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			fic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			head.add_child(fic)
+
 		var link_btn := Button.new()
 		link_btn.text = url
 		link_btn.flat = true
@@ -1582,7 +1599,7 @@ func _fill_notepad() -> void:
 		link_btn.pressed.connect(func() -> void:
 			Sfx.play("click_soft")
 			_open_browser_site(site_id))
-		row.add_child(link_btn)
+		head.add_child(link_btn)
 
 		var dl := Label.new()
 		dl.text = "   " + desc_txt
@@ -1608,7 +1625,7 @@ func _fill_notepad_dark() -> void:
 	var vb := _black_sheet()
 	vb.add_child(TorBrowser._label("=== SITIOS OSCUROS ===", 20, Color("ef4444")))
 	vb.add_child(TorBrowser._label("Solo abren con TOR. Yo no te he dado esto.", 15, Color("9ca3af")))
-	for s: Dictionary in TorBrowser.SITES:
+	for s: Dictionary in TorBrowser.all_sites():
 		var sid := str(s["id"])
 		vb.add_child(TorBrowser.link_row(s, func() -> void: open_dark_site(sid)))
 
@@ -1667,7 +1684,58 @@ const POPUPS := {
 	"visitor": {"title": "¡¡FELICIDADES!!", "text": "Eres el visitante 1.000.000. Has ganado un abrazo (no reembolsable).", "btn": "Reclamar", "col": "d97706"},
 	"virus": {"title": "ALERTA", "text": "Tu PC tiene 37 virus. Uno de ellos dice que le caes bien.", "btn": "Saludar", "col": "b91c1c"},
 	"idiot": {"title": "ja ja ja", "text": "¡ERES UN IDIOTA!   : )", "btn": "Cerrar (no)", "col": "111827"},
+	"ad_plug": {"title": "SEX SHOP PULSE", "text": "El plug rosa de la casa: acero con gema rosa y entrega en 5 min por repartidor.", "btn": "Ir a la Tienda", "col": "e0559a"},
 }
+
+
+## El repartidor llega con el pedido: panel que entra desde la derecha, se pausa y se va.
+func show_delivery() -> void:
+	Sfx.play("door_open")
+	var p := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("fff4e0")
+	sb.border_color = Color("e0559a")
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(14)
+	sb.set_content_margin_all(12)
+	p.add_theme_stylebox_override("panel", sb)
+	p.custom_minimum_size = Vector2(330, 130)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	p.add_child(row)
+	var face := Control.new()
+	face.custom_minimum_size = Vector2(64, 64)
+	face.draw.connect(func() -> void: _draw_repartidor(face))
+	row.add_child(face)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 4)
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(vb)
+	var t := UiKit.title("REPARTIDOR PULSE", 20)
+	t.add_theme_color_override("font_color", Color("e0559a"))
+	vb.add_child(t)
+	var l := Label.new()
+	l.text = "«Su pedido: el plug rosa. Cinco minutos, señor.»"
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_font_size_override("font_size", 16)
+	l.add_theme_color_override("font_color", Color("1f2937"))
+	vb.add_child(l)
+	add_child(p)
+	p.position = Vector2(size.x, size.y * 0.55 - 65.0)
+	var tw := create_tween()
+	tw.tween_property(p, "position:x", size.x - 350.0, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(1.7)
+	tw.tween_property(p, "position:x", size.x + 60.0, 0.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tw.tween_callback(p.queue_free)
+
+
+## Carita del repartidor: gorra rosa, chaleco azul y caja marrón, todo con draw_ simple.
+func _draw_repartidor(c: Control) -> void:
+	var m := c.size * 0.5
+	c.draw_circle(m + Vector2(0.0, -12.0), 11.0, Color("e8b48c"))
+	c.draw_rect(Rect2(m.x - 13.0, m.y - 24.0, 26.0, 8.0), Color("e0559a"))
+	c.draw_rect(Rect2(m.x - 15.0, m.y - 2.0, 30.0, 26.0), Color("2f7fd6"))
+	c.draw_rect(Rect2(m.x + 13.0, m.y + 6.0, 18.0, 14.0), Color("a5672c"))
 
 
 func _show_popup(kind: String) -> void:
@@ -1723,6 +1791,9 @@ func _show_popup(kind: String) -> void:
 		Sfx.play("click_soft")
 		if kind == "idiot":
 			return
+		if kind == "ad_plug":
+			_cat = "sex_shop"
+			_open_app("shop")
 		card.queue_free(), Color(str(info["col"])))
 	ok.custom_minimum_size.y = 48
 	vb.add_child(ok)
@@ -1975,6 +2046,8 @@ func _render_browser_page(site_id: String) -> void:
 			_fill_browser_celulares()
 		"casino":
 			_fill_browser_slots()
+		"google":
+			_fill_browser_google()
 		"noticias":
 			_fill_news()
 		"juegos":
@@ -2002,6 +2075,79 @@ func _style_chrome_btn(btn: Button) -> void:
 	btn.add_theme_stylebox_override("pressed", sb)
 	btn.add_theme_color_override("font_color", Color("1e3a8a"))
 	btn.add_theme_font_size_override("font_size", 17)
+
+
+# --- https://www.google.xp -------------------------------------------------------------
+
+## Buscador Google: favicon oficial, caja de búsqueda y resultados que abren webs de la PC.
+func _fill_browser_google() -> void:
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 10)
+	_win_body.add_child(vb)
+
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 12)
+	var fav := TextureRect.new()
+	fav.texture = load("res://assets/ui/icons/google_fav.png")
+	fav.custom_minimum_size = Vector2(64, 64)
+	fav.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	fav.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	fav.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_child(fav)
+	var gtitle := Label.new()
+	gtitle.text = "Google"
+	gtitle.add_theme_font_size_override("font_size", 40)
+	gtitle.add_theme_color_override("font_color", Color("4285f4"))
+	head.add_child(gtitle)
+	vb.add_child(head)
+
+	var res := VBoxContainer.new()
+	var bar := HBoxContainer.new()
+	bar.add_theme_constant_override("separation", 8)
+	var ed := LineEdit.new()
+	ed.placeholder_text = "Busca en Google (ej. pornhub.com o secret85)"
+	ed.add_theme_font_size_override("font_size", 18)
+	ed.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ed.custom_minimum_size.y = 44
+	bar.add_child(ed)
+	var go_b := UiKit.chip("Buscar", true, func() -> void: _google_search(res, ed.text), XP_BLUE)
+	go_b.custom_minimum_size.y = 44
+	bar.add_child(go_b)
+	vb.add_child(bar)
+	vb.add_child(res)
+	_google_search(res, "")
+
+
+## Resultados del buscador Google: filas-enlace a las webs ya existentes de la PC.
+func _google_search(res: VBoxContainer, raw: String) -> void:
+	UiKit.clear(res)
+	var q := raw.strip_edges()
+	var head := Label.new()
+	head.text = ("Resultados para «%s»" % q) if q != "" else "Sugerencias de Google:"
+	head.add_theme_font_size_override("font_size", 16)
+	head.add_theme_color_override("font_color", Color("1e293b"))
+	res.add_child(head)
+	for sid: String in ["casino", "noticias", "juegos", "salud"]:
+		var sinfo: Dictionary = BROWSER_SITES[sid]
+		var b := Button.new()
+		b.text = "%s · %s" % [str(sinfo["url"]), str(sinfo["title"])]
+		b.flat = true
+		b.focus_mode = Control.FOCUS_NONE
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.custom_minimum_size.y = 34
+		b.add_theme_font_size_override("font_size", 16)
+		b.add_theme_color_override("font_color", Color("0033cc"))
+		var nav_sid: String = sid
+		b.pressed.connect(func() -> void:
+			Sfx.play("click_soft")
+			_open_browser_site(nav_sid))
+		res.add_child(b)
+	var hint := Label.new()
+	hint.text = "Consejo: en TOR busca también palabras clave (secret85) o pornhub.com."
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.add_theme_font_size_override("font_size", 14)
+	hint.add_theme_color_override("font_color", Color("64748b"))
+	res.add_child(hint)
 
 
 # --- https://autos-pulse.xp -----------------------------------------------------------
@@ -2391,6 +2537,8 @@ func _shop_icon_for_category(cat_id: String) -> String:
 			return "stats"
 		"deco":
 			return "palette"
+		"sex_shop":
+			return "underwear"
 		_:
 			return "coin"
 

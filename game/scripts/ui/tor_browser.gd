@@ -22,6 +22,8 @@ const START_STEPS := ["Activando VPN…", "Saltando por Islandia, Panamá y la c
 const SITES: Array[Dictionary] = [
 	{"id": "index", "name": "Directorio de la Cebolla", "hash": "q7zk3vxw9rmt2bfh8ypd5ncj", "icon": "web", "kind": "page", "popups": [],
 		"title": "EL DIRECTORIO", "text": "37 enlaces. 31 rotos. 4 son la misma persona.\n\nREGLA 1: no des tu nombre.\nREGLA 2: no preguntes por la regla 3."},
+	{"id": "piratebay", "name": "Pirate Bay", "hash": "thepiratebaygray7zx", "icon": "piratebay", "kind": "page", "popups": [],
+		"title": "PIRATE BAY", "text": "4,7 millones de semillas. El 90 % son recetas de croquetas.\n\nRegla de la casa: comparte el pan y la factura."},
 	{"id": "market", "name": "Mercado Medianoche", "hash": "x4mmnoch3tqz8vd2lwk9sgpa", "icon": "skull", "kind": "seized", "agency": "FBI", "popups": [],
 		"title": "ESTE SITIO HA SIDO INCAUTADO", "text": "Operación «Croqueta Fría». Vendían croquetas sin factura y promesas de gimnasio ya caducadas."},
 	{"id": "bank", "name": "Billetes Casi Reales", "hash": "b1ll3t3rrvq6kxn0zyw7hfcd", "icon": "spy", "kind": "seized", "agency": "FBI", "popups": [],
@@ -44,6 +46,16 @@ const SITES: Array[Dictionary] = [
 		"title": "HOLA, %s", "text": "Usuarios conectados: 2.\n\nTú.\n\nY el que está leyendo esto contigo."},
 ]
 
+## Webs que el buscador añade en vivo (dominios claros y palabras clave cebolla).
+static var _added: Array[Dictionary] = []
+
+
+static func all_sites() -> Array:
+	var out: Array = SITES.duplicate()
+	out.append_array(_added)
+	return out
+
+
 var user_name := "tú"
 var ready_once := false
 var has_list := false
@@ -53,19 +65,25 @@ var _rng := RandomNumberGenerator.new()
 
 
 static func site(id: String) -> Dictionary:
-	for s: Dictionary in SITES:
+	for s: Dictionary in all_sites():
 		if str(s["id"]) == id:
 			return s
 	return {}
 
 
 static func url(s: Dictionary) -> String:
+	if s.has("domain"):
+		return "https://%s" % str(s["domain"])
 	return "http://%s.onion" % str(s["hash"])
 
 
 static func icon(id: String) -> Texture2D:
 	if id == "dark":
 		return load("res://assets/ui/icons/darkweb.png")
+	if id == "piratebay":
+		return load("res://assets/ui/icons/piratebay_fav.jpg")
+	if id == "google":
+		return load("res://assets/ui/icons/google_fav.png")
 	return Catalog.icon("dw_" + id)
 
 
@@ -130,17 +148,141 @@ func _home() -> void:
 	var ic := _pic(load("res://assets/ui/xp_icons/tor.png"), 110.0)
 	add_child(ic)
 	add_child(_label("Conectado a la red TOR", 24, Color.WHITE))
+	var sr := HBoxContainer.new()
+	sr.add_theme_constant_override("separation", 8)
+	var ed := LineEdit.new()
+	ed.placeholder_text = "Busca: pornhub.com o una palabra clave (secret85)"
+	ed.add_theme_font_size_override("font_size", 18)
+	ed.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ed.custom_minimum_size.y = 46
+	sr.add_child(ed)
+	var sb := UiKit.chip("Buscar", true, func() -> void: _search(ed.text), Color("7d4698"))
+	sb.custom_minimum_size.y = 46
+	sr.add_child(sb)
+	add_child(sr)
+	ed.text_submitted.connect(func(_q: String) -> void: _search(ed.text))
 	if has_list:
 		_links()
 		return
-	add_child(_label("Aquí no hay buscador. Alguien tendría que pasarte una lista de direcciones…", 18, INK))
+	add_child(_label("Escribe un dominio (pornhub.com) o una palabra clave (secret85) y pulsa Buscar.", 18, INK))
 
 
 ## Lista de sitios oscuros, igual que en el Notepad.
 func _links() -> void:
-	for s: Dictionary in SITES:
+	for s: Dictionary in all_sites():
 		var sid := str(s["id"])
 		add_child(link_row(s, func() -> void: go(sid)))
+
+
+## Buscador: los dominios (pornhub.com) y las palabras clave (secret85) crean webs nuevas;
+## cualquier otra búsqueda devuelve un error de wifi cómico. Lo creado se guarda en el Notepad.
+func _search(raw: String) -> void:
+	var q := raw.strip_edges().to_lower()
+	var ok_chars := ""
+	for ch: String in q:
+		if ch in "abcdefghijklmnopqrstuvwxyz0123456789.":
+			ok_chars += ch
+	if ok_chars.length() < 3 or ok_chars != q:
+		_wifi_error(q)
+		return
+	var sid := "cn_" + q if "." in q else "on_" + q
+	var existing: Dictionary = {}
+	for old: Dictionary in _added:
+		if str(old["id"]) == sid:
+			existing = old
+			break
+	var s: Dictionary = existing
+	if s.is_empty():
+		if "." in q:
+			s = {"id": sid, "name": q.capitalize(), "domain": q, "icon": "web", "kind": "phide",
+				"popups": [], "title": "%s · CIFRADA" % q.to_upper(),
+				"text": "Vista cifrada capa por capa: toca la imagen para descifrarla solo tú."}
+		else:
+			var tag := ""
+			for ch: String in q:
+				if ch in "abcdefghijklmnopqrstuvwxyz0123456789":
+					tag += ch
+			s = {"id": sid, "name": q.capitalize(), "hash": "tufcs" + tag.left(11) + str(_rng.randi_range(10, 99)),
+				"icon": "web", "kind": "page", "popups": [],
+				"title": "TUFCS · %s" % q.to_upper(),
+				"text": "Dirección cebolla generada para «%s». Queda guardada en el Notepad." % q}
+		_added.append(s)
+	go(sid)
+
+
+## Error de wifi: búsqueda demasiado corta o con raritos; el nodo cebolla resbala.
+func _wifi_error(q: String) -> void:
+	_run += 1
+	_site = ""
+	UiKit.clear(self)
+	_bar("about:tor#error")
+	add_child(_label("ERROR DE WIFI", 30, RED))
+	add_child(_label("El nodo cebolla resbaló con «%s». Revisa la cinta de la webcam y prueba otra palabra." % (q if q != "" else "(nada)"), 18, INK))
+	add_child(_label("Palabras válidas: dominios como pornhub.com o palabras como secret85.", 16, GREEN))
+
+
+const PHIDE_SHADER := """
+shader_type canvas_item;
+// Vista «cifrada»: bloques pixelados que se abren al tocar (reveal 0 -> 1).
+uniform float reveal = 0.0;
+void fragment() {
+	float px = mix(12.0, 48.0, reveal);
+	vec2 uv = floor(UV * px) / px + 0.5 / px;
+	vec3 pink = vec3(0.98, 0.30, 0.60);
+	vec3 violet = vec3(0.45, 0.12, 0.85);
+	vec3 base = mix(pink, violet, uv.y);
+	float wave = 0.5 + 0.5 * sin(uv.x * 18.8496 + uv.y * 4.0 + TIME * 1.2);
+	vec3 col = base * (0.75 + 0.25 * wave);
+	float scan = 0.90 + 0.10 * sin(UV.y * 240.0 + TIME * 6.0);
+	col *= mix(scan, 1.0, reveal);
+	COLOR = vec4(col, 1.0);
+}
+"""
+
+
+## Imagen cifrada estilo PornHub: un solo ColorRect con shader (nada que descargar ni
+## decodificar); al tocarla pasa de bloques a imagen nítida, protegiendo la vista de lado.
+func _phide() -> void:
+	var wrap := VBoxContainer.new()
+	add_child(wrap)
+	var c := ColorRect.new()
+	c.custom_minimum_size = Vector2(0, 230)
+	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	c.mouse_filter = Control.MOUSE_FILTER_STOP
+	var sh := Shader.new()
+	sh.code = PHIDE_SHADER
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	m.set_shader_parameter("reveal", 0.0)
+	c.material = m
+	c.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and (e as InputEventMouseButton).pressed:
+			var tw := create_tween()
+			tw.tween_method(func(v: float) -> void: m.set_shader_parameter("reveal", v), 0.0, 1.0, 0.8))
+	wrap.add_child(c)
+	wrap.add_child(_ad_banner())
+	wrap.add_child(_label("Vista cifrada · toca la imagen para descifrarla (protege de miradas de lado)", 15, INK))
+
+
+## Anuncio de la Sex Shop en la web cifrada: el botón lleva a la Tienda de la PC.
+func _ad_banner() -> PanelContainer:
+	var p := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("1a0b2b")
+	sb.border_color = Color("e0559a")
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(10)
+	sb.set_content_margin_all(10)
+	p.add_theme_stylebox_override("panel", sb)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	p.add_child(row)
+	var l := _label("ANUNCIO · Sex Shop Pulse: el plug rosa, entregado en 5 min", 15, Color("ff9ecb"))
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(l)
+	var b := UiKit.chip("Comprar", true, func() -> void: popup.emit("ad_plug"), Color("e0559a"))
+	row.add_child(b)
+	return p
 
 
 ## Fila de la lista: nombre encima y dirección cifrada debajo.
@@ -156,7 +298,10 @@ static func link_row(s: Dictionary, action: Callable) -> Button:
 	b.add_child(row)
 	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var ic := _pic(icon(str(s["icon"])), 44.0)
-	ic.modulate = RED if str(s["kind"]) == "seized" else GREEN
+	if str(s["icon"]) in ["piratebay", "google"]:
+		ic.modulate = Color.WHITE
+	else:
+		ic.modulate = RED if str(s["kind"]) == "seized" else GREEN
 	row.add_child(ic)
 	var vb := VBoxContainer.new()
 	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -186,7 +331,7 @@ func _render(s: Dictionary) -> void:
 		add_child(_seized(s))
 		return
 	var ic := _pic(icon(str(s["icon"])), 96.0)
-	ic.modulate = RED
+	ic.modulate = Color.WHITE if str(s["icon"]) in ["piratebay", "google"] else RED
 	add_child(ic)
 	var title := str(s["title"])
 	if "%s" in title:
@@ -194,6 +339,8 @@ func _render(s: Dictionary) -> void:
 	add_child(_label(title, 27, RED))
 	add_child(_label(str(s["text"]), 18, INK))
 	match kind:
+		"phide":
+			_phide()
 		"numbers":
 			_numbers()
 		"camera":

@@ -82,6 +82,12 @@ func _initialize() -> void:
 	var back := Biosim.new()
 	back.from_dict(r.to_dict())
 	check(back.to_dict() == r.to_dict(), "to_dict/from_dict ida y vuelta")
+	check(legacy.plug_owned == false, "partida antigua sin plug empieza sin plug")
+	var with_plug := Biosim.new()
+	with_plug.plug_owned = true
+	var restored := Biosim.new()
+	restored.from_dict(with_plug.to_dict())
+	check(restored.plug_owned, "from_dict restaura el plug owned")
 
 	print("Catalog")
 	for f: Dictionary in Catalog.FOODS:

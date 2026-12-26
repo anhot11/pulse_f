@@ -64,6 +64,7 @@ const SHOP_ITEMS := [
 	{"id": "mueble_estante", "name": "Estantería nórdica", "category": "mueble", "price": 40, "desc": "Madera clara con tres baldas, sobre el escritorio."},
 	{"id": "deco_lampara", "name": "Lámpara cálida", "category": "deco", "price": 20, "desc": "Luz acogedora para el escritorio."},
 	{"id": "deco_cuadro", "name": "Cuadro botánico", "category": "deco", "price": 18, "desc": "Ilustración minimalista en verde para la Sala."},
+	{"id": "sex_plug_rosa", "name": "Plug rosa Pulse", "category": "sex_shop", "price": 35, "desc": "Acero pulido con gema rosa; el repartidor lo trae en 5 min."},
 ]
 
 ## Menú de entrega rápida de la app ComidaYa (Celular Pulse).

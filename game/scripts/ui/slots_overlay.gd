@@ -429,7 +429,7 @@ func _ready() -> void:
 	_fair_lbl.add_theme_font_size_override("font_size", 17)
 	col.add_child(_fair_lbl)
 	_foot_lbl = Label.new()
-	_foot_lbl.text = "© 2026 casino-xp.xp · Juega con responsabilidad · Modo noche +18"
+	_foot_lbl.text = "© 2026 casino-xp.xp · Juega con responsabilidad · Modo noche · PEGI 18"
 	_foot_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_foot_lbl.add_theme_font_size_override("font_size", 15)
 	col.add_child(_foot_lbl)
