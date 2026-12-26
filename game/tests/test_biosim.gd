@@ -374,7 +374,9 @@ func _test_slots() -> void:
 	for m: int in [1, 2, 3]:
 		# Unas 16 tiradas caben en la Happy Hour; la lluvia de billetes suma como mucho otro premio.
 		var mean: float = (spins * _slot_return(so.symbols("night"), m, false) + 16.0 * _slot_return(so.symbols("night"), m, true)) / (spins + 16.0)
-		check(mean > 0.4 and mean < 1.0, "de noche x%d devuelve de media el %.0f%%" % [m, mean * 100.0])
+		# El pack de noche lleva 12 símbolos (fotos reales incluidas), así que el trío sale
+		# menos que con el pack viejo de 8; el retorno medio baja pero sigue siendo generoso.
+		check(mean > 0.35 and mean < 1.0, "de noche x%d devuelve de media el %.0f%%" % [m, mean * 100.0])
 	so.queue_free()
 	await process_frame
 	finished += 1

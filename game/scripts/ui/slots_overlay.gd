@@ -5,6 +5,7 @@ extends Control
 ##  - Día: web clara; 7, Cerezas, Campana, BAR.
 ##  - Noche: web AMOLED de club con la máquina más grande, neones, fichas VIP, premios por
 ##    hora del reloj, medidor de euforia (Happy Hour), lluvia de billetes y premios de club.
+##    Símbolos con fotos reales: maletín de dólares, plug, lencería rosa y tacones rojos.
 ## Solo monedas del juego: sin valor real ni compras con dinero.
 
 signal bet_result(delta_coins: int, msg: String)
@@ -95,6 +96,9 @@ var _pay_body: HBoxContainer
 var _pay_rule: Label
 
 ## Web: fondo, barra del navegador, escenario con la máquina y textos que cambian de tema.
+var _nav: HBoxContainer
+var _nav_links: Array[Label] = []
+var _foot_lbl: Label
 var _bg: ColorRect
 var _chrome: PanelContainer
 var _addr: PanelContainer
@@ -173,6 +177,10 @@ func _ready() -> void:
 				{"id": "moon", "tex": load("res://assets/ui/slots/sym3d_moon.png"), "mult": 5, "name": "Luna", "smooth": true, "perk": "dj"},
 				{"id": "cherry", "tex": load("res://assets/ui/slots/sym3d_cherry.png"), "mult": 4, "name": "Cerezas", "smooth": true},
 				{"id": "panty", "tex": Catalog.icon("underwear"), "mult": 6, "name": "Panty", "smooth": true},
+				{"id": "dollar", "tex": load("res://assets/ui/slots/sym_photo_cash.jpg"), "mult": 12, "name": "Dólares", "smooth": true},
+				{"id": "plug", "tex": load("res://assets/ui/slots/sym_photo_plug.jpg"), "mult": 10, "name": "Plug", "smooth": true},
+				{"id": "lingerie", "tex": load("res://assets/ui/slots/sym_photo_lingerie.jpg"), "mult": 9, "name": "Lencería", "smooth": true},
+				{"id": "pumps", "tex": load("res://assets/ui/slots/sym_photo_heels.jpg"), "mult": 8, "name": "Tacones rojos", "smooth": true},
 			],
 		},
 	}
@@ -210,6 +218,18 @@ func _ready() -> void:
 	out.size_flags_horizontal = Control.SIZE_SHRINK_END
 	out.custom_minimum_size = Vector2(116, 64)
 	bar.add_child(out)
+
+	# Menú del casino estilo web real: la página se lee como sitio, no como caja flotante.
+	_nav = HBoxContainer.new()
+	_nav.alignment = BoxContainer.ALIGNMENT_CENTER
+	_nav.add_theme_constant_override("separation", 22)
+	web.add_child(_nav)
+	for item: String in ["Inicio", "Tragaperras", "Promos", "Sala VIP", "Contacto"]:
+		var link := Label.new()
+		link.text = item
+		link.add_theme_font_size_override("font_size", 19)
+		_nav.add_child(link)
+		_nav_links.append(link)
 
 	var page := MarginContainer.new()
 	page.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -408,6 +428,11 @@ func _ready() -> void:
 	_fair_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_fair_lbl.add_theme_font_size_override("font_size", 17)
 	col.add_child(_fair_lbl)
+	_foot_lbl = Label.new()
+	_foot_lbl.text = "© 2026 casino-xp.xp · Juega con responsabilidad · Modo noche +18"
+	_foot_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_foot_lbl.add_theme_font_size_override("font_size", 15)
+	col.add_child(_foot_lbl)
 
 	_pay_panel = _build_paytable()
 	add_child(_pay_panel)
@@ -639,7 +664,7 @@ func _refresh_ui() -> void:
 	for pk: String in ["day", "night"]:
 		var pd: Dictionary = _packs[pk]
 		var b := UiKit.chip("Pack " + str(pd["name"]), _pack == pk, func() -> void: set_pack(pk), pd["accent"])
-		b.add_theme_font_size_override("font_size", 23)
+		b.add_theme_font_size_override("font_size", 26 if _pack == "night" else 23)
 		_pack_row.add_child(b)
 	UiKit.clear(_bet_row)
 	for amt: int in _bets():
@@ -648,7 +673,7 @@ func _refresh_ui() -> void:
 			if not _spinning:
 				_bet = bt
 				_refresh_ui(), p["accent"])
-		c.add_theme_font_size_override("font_size", 22)
+		c.add_theme_font_size_override("font_size", 25 if _pack == "night" else 22)
 		_bet_row.add_child(c)
 	_apply_theme()
 	_layout_stage()
@@ -840,7 +865,7 @@ func _apply_theme() -> void:
 	var ink := Color("f5e9ff") if night else Color("3b2a1a")
 	_bg.color = Color.BLACK if night else Color("fff8ec")
 	var cs := StyleBoxFlat.new()
-	cs.bg_color = Color("08080c") if night else Color("dfe6f0")
+	cs.bg_color = Color.BLACK if night else Color("dfe6f0")
 	cs.content_margin_left = 14
 	cs.content_margin_right = 14
 	cs.content_margin_top = 40
@@ -849,7 +874,7 @@ func _apply_theme() -> void:
 	cs.border_color = Color("3a1457") if night else Color("b8c4d6")
 	_chrome.add_theme_stylebox_override("panel", cs)
 	var ad := StyleBoxFlat.new()
-	ad.bg_color = Color("15121d") if night else Color.WHITE
+	ad.bg_color = Color("0a0a0a") if night else Color.WHITE
 	ad.set_corner_radius_all(30)
 	ad.content_margin_left = 22
 	ad.content_margin_right = 14
@@ -871,6 +896,13 @@ func _apply_theme() -> void:
 		st.shadow_color = Color(0.85, 0.27, 0.94, 0.35)
 		st.shadow_size = 12
 	_stage.add_theme_stylebox_override("panel", st)
+	# Noche AMOLED y más grande: marca y textos crecen; menú y pie se tiñen con el tema.
+	_brand_lbl.add_theme_font_size_override("font_size", 36 if night else 30)
+	_coins_lbl.add_theme_font_size_override("font_size", 38 if night else 32)
+	_status_lbl.add_theme_font_size_override("font_size", 34 if night else 28)
+	for link: Label in _nav_links:
+		link.add_theme_color_override("font_color", Color("ff5fc4") if night else Color("8a6a45"))
+	_foot_lbl.add_theme_color_override("font_color", Color(ink, 0.55))
 	_glow.visible = night
 	_meter.visible = night
 	_refresh_hour()
@@ -897,7 +929,7 @@ func _layout_stage() -> void:
 	var night := _pack == "night"
 	var room := _stage.size - Vector2(20.0, 44.0)
 	var k := minf(room.x / (MACHINE.x * 0.87), room.y / MACHINE.y)
-	k = minf(k, 1.6 if night else 1.0)
+	k = minf(k, 1.9 if night else 1.0)
 	_machine_wrap.scale = Vector2.ONE * k
 	# El dibujo (con la palanca) está centrado al 51,5 % del ancho del sprite.
 	_machine_wrap.position = Vector2(_stage.size.x * 0.5 - MACHINE.x * 0.515 * k, _stage.size.y - 26.0 - MACHINE.y * k)
