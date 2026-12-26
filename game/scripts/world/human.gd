@@ -1992,16 +1992,25 @@ func set_plug_thrust(on: bool) -> void:
 	_plug_thrust = on
 
 
-## Malla low-poly barata: bulbo rosa y vástago metálico, sin texturas que decodificar.
+## Malla del plug: carga el GLB torneado de Blender (plug.glb) o arma bulbo + vástago
+## si el asset falta; en ambos casos el eje del plug apunta a lo largo de Z local.
 func _make_plug() -> Node3D:
 	var root := Node3D.new()
 	root.name = "PlugRosa"
+	var loaded: Variant = load("res://assets/models/plug.glb")
+	if loaded is PackedScene:
+		var inst: Node3D = (loaded as PackedScene).instantiate() as Node3D
+		if inst != null:
+			inst.scale = Vector3.ONE * 0.6
+			root.add_child(inst)
+			_add_plug_hit(root)
+			return root
 	var bulb := MeshInstance3D.new()
 	var sm := SphereMesh.new()
-	sm.radius = 0.035
-	sm.height = 0.068
-	sm.radial_segments = 12
-	sm.rings = 8
+	sm.radius = 0.05
+	sm.height = 0.09
+	sm.radial_segments = 14
+	sm.rings = 10
 	bulb.mesh = sm
 	var mb := StandardMaterial3D.new()
 	mb.albedo_color = Color("e75480")
@@ -2011,10 +2020,10 @@ func _make_plug() -> Node3D:
 	root.add_child(bulb)
 	var stem := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
-	cm.top_radius = 0.011
-	cm.bottom_radius = 0.019
-	cm.height = 0.05
-	cm.radial_segments = 10
+	cm.top_radius = 0.018
+	cm.bottom_radius = 0.028
+	cm.height = 0.08
+	cm.radial_segments = 12
 	stem.mesh = cm
 	var ms := StandardMaterial3D.new()
 	ms.albedo_color = Color("c8ccd4")
@@ -2022,9 +2031,14 @@ func _make_plug() -> Node3D:
 	ms.roughness = 0.25
 	stem.material_override = ms
 	stem.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-	stem.position = Vector3(0.0, -0.012, -0.03)
+	stem.position = Vector3(0.0, 0.0, 0.05)
 	root.add_child(stem)
-	# Tocar el plug en 3D cambia la posición (culo <-> vagina).
+	_add_plug_hit(root)
+	return root
+
+
+## Area3D táctil sobre el plug: tocarlo cambia la posición (culo <-> vagina).
+func _add_plug_hit(root: Node3D) -> void:
 	var hit := Area3D.new()
 	hit.input_ray_pickable = true
 	var shape := CollisionShape3D.new()
@@ -2034,7 +2048,6 @@ func _make_plug() -> Node3D:
 	hit.add_child(shape)
 	hit.input_event.connect(func(_cam: Camera3D, _ev: InputEvent) -> void: cycle_plug_spot())
 	root.add_child(hit)
-	return root
 
 
 ## Posición y "sacar y meter": el plug se apoya en el sitio elegido, late con un apriete
@@ -2057,10 +2070,12 @@ func _update_plug(delta: float) -> void:
 		_plug_phase += delta * 2.4
 	var thrust := sin(_plug_phase) * 0.035 if _plug_thrust else 0.0
 	var fwd := Vector3(sin(_yaw), 0.0, cos(_yaw))
-	var base_off := -0.085 if _plug_spot == "culo" else 0.075
+	# Fuera de la cápsula del cuerpo (radio ~0.15): el plug se ve de pie, no solo gateando.
+	var base_off := -0.16 if _plug_spot == "culo" else 0.15
 	_plug.position = pelvis_local(0.0) + fwd * (base_off + thrust) + Vector3(0.0, 0.02, 0.0)
 	_plug.scale = Vector3.ONE * (1.0 + 0.12 * k + 0.05 * absf(thrust) / 0.035)
-	_plug.rotation = Vector3(0.0, _yaw, 0.0)
+	# Punta hacia dentro del cuerpo: en el culo mira al frente; en la vagina, girado 180°.
+	_plug.rotation = Vector3(0.0, _yaw + (0.0 if _plug_spot == "culo" else PI), 0.0)
 
 
 # --- Gatear --------------------------------------------------------------------------------
