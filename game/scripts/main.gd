@@ -74,6 +74,8 @@ const MILESTONE_ICONS := {
 
 var sim := Biosim.new()
 var _plug_thrust_on := false
+var _poker_overlay: PokerOverlay
+var _bet_poker := 10
 var house: House
 var human: Human
 var hospital: Hospital
@@ -409,6 +411,8 @@ func _boot() -> void:
 	hud.enter_gym.connect(open_gym)
 	hud.plug_spot_cycle.connect(_on_plug_spot_cycle)
 	hud.plug_thrust_toggle.connect(_on_plug_thrust_toggle)
+	hud.job_accepted.connect(_on_infojob)
+	hud.enter_poker.connect(_open_poker)
 	hud.enter_stargaze.connect(open_stargaze)
 	hud.slots_delta.connect(_on_slots_delta)
 	hud.slots_overlay.perk.connect(_on_slots_perk)
@@ -3216,6 +3220,124 @@ func _on_plug_thrust_toggle() -> void:
 		human.set_plug_thrust(_plug_thrust_on)
 	hud.set_plug_controls(true, sim.plug_spot, _plug_thrust_on)
 	hud.say("Plug sacando y metiendo" if _plug_thrust_on else "Plug en reposo", 1.4)
+
+
+## InfoJobs: trabajo fuera de casa que paga monedas y sube un poco el ánimo.
+func _on_infojob(job_id: String, pay: int) -> void:
+	sim.coins += pay
+	sim.add("fun", 0.05)
+	save()
+	hud.update_state(sim)
+	hud.say("InfoJobs: trabajo hecho +$%d" % pay, 1.6)
+
+
+## Abre el póker a prendas y cablea sus señales una sola vez.
+func _open_poker() -> void:
+	if _poker_overlay == null:
+		_poker_overlay = PokerOverlay.new()
+		add_child(_poker_overlay)
+		_poker_overlay.bet_result.connect(_on_poker_bet)
+		_poker_overlay.outcome.connect(_on_poker_outcome)
+	_poker_overlay.open(sim.coins, _bet_poker)
+
+
+func _on_poker_bet(delta: int, msg: String) -> void:
+	sim.coins = maxi(0, sim.coins + delta)
+	hud.update_state(sim)
+	hud.say(msg, 1.4)
+
+
+## Resultado del póker: ropa quitada/pondada o, si va desnuda, penetración y venirse.
+func _on_poker_outcome(kind: String) -> void:
+	if kind == "tie":
+		return
+	var dressed: bool = _poker_is_dressed()
+	if kind == "win":
+		if dressed:
+			_poker_outfit_edit(true)
+			hud.say("Ganas el póker: se quita una prenda", 1.6)
+		else:
+			if human:
+				human.set_plug_thrust(true)
+			Sfx.play("spank", -3.0, 1.0)
+			hud.say("Se lo metes y se viene", 1.8)
+			get_tree().create_timer(6.0).timeout.connect(func() -> void:
+				if human:
+					human.set_plug_thrust(false))
+		sim.add("fun", 0.08)
+	else:
+		if dressed:
+			_poker_outfit_edit(false)
+			hud.say("Pierdes el póker: se pone una prenda", 1.6)
+		else:
+			sim.add("fun", -0.04)
+			hud.say("Pierdes: sigue desnuda", 1.4)
+	save()
+	hud.update_state(sim)
+
+
+## Set actual del personaje: [estilo, id personaje, nombre set, diccionario set].
+func _poker_set_parts() -> Array:
+	var cid := ""
+	var st: Dictionary = {}
+	for k: Variant in styles:
+		cid = str(k)
+		st = styles[k] as Dictionary
+		break
+	if st.is_empty():
+		cid = "default"
+		st = Wardrobe.default_style(human.gender if human else "f", "")
+	var worn := str(st.get("worn_set", "daily"))
+	var sets: Dictionary = st.get("sets", {})
+	var setd: Dictionary = sets.get(worn, {}) as Dictionary
+	return [st, cid, worn, setd]
+
+
+## Si el personaje lleva al menos una prenda en el set actual.
+func _poker_is_dressed() -> bool:
+	var parts: Array = _poker_set_parts()
+	var setd: Dictionary = parts[3] as Dictionary
+	for slot: String in ["footwear", "socks", "full_body", "top", "bottom", "uw_top", "uw_bottom"]:
+		if str(setd.get(slot, "")) != "":
+			return true
+	return false
+
+
+## Póker a prendas: quita (true) o añade (false) una prenda al set actual.
+func _poker_outfit_edit(strip: bool) -> void:
+	var parts: Array = _poker_set_parts()
+	var st: Dictionary = parts[0] as Dictionary
+	var cid := str(parts[1])
+	var worn := str(parts[2])
+	var setd: Dictionary = parts[3] as Dictionary
+	var order := ["footwear", "socks", "full_body", "top", "bottom", "uw_top", "uw_bottom"]
+	if strip:
+		for slot: String in order:
+			if str(setd.get(slot, "")) != "":
+				setd[slot] = ""
+				break
+	else:
+		for slot: String in order:
+			if str(setd.get(slot, "")) == "":
+				setd[slot] = _poker_default_for(slot)
+				break
+	var sets: Dictionary = st.get("sets", {})
+	sets[worn] = setd
+	st["sets"] = sets
+	st["worn_set"] = worn
+	styles[cid] = st
+	if human:
+		human.apply_style(st, worn)
+
+
+## Primer artículo del catálogo para un slot (para añadir ropa en el póker).
+func _poker_default_for(slot: String) -> String:
+	var items: Dictionary = Wardrobe.items()
+	for k: Variant in items:
+		var it: Dictionary = items[k] as Dictionary
+		if str(it.get("slot", "")) == slot:
+			return str(k)
+	return ""
 
 
 func buy_shop_item(item_id: String, price: int) -> void:

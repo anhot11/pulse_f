@@ -19,6 +19,8 @@ signal enter_slots
 signal enter_gym
 signal plug_spot_cycle
 signal plug_thrust_toggle
+signal job_accepted(job_id: String, pay: int)
+signal enter_poker
 signal enter_stargaze
 signal slots_delta(delta_coins: int, msg: String)
 signal dance_picked(style_id: String)
@@ -2508,7 +2510,7 @@ func _fill_phone() -> void:
 	if _phone_body == null:
 		return
 	UiKit.clear(_phone_body)
-	var home := _phone_screen not in ["comidaya", "health", "store"]
+	var home := _phone_screen not in ["comidaya", "health", "store", "infojobs"]
 	if home:
 		_phone_screen = "home"
 	_phone_wall.visible = home
@@ -2522,8 +2524,53 @@ func _fill_phone() -> void:
 		_fill_phone_store()
 	elif _phone_screen == "comidaya":
 		_fill_phone_comidaya()
+	elif _phone_screen == "infojobs":
+		_fill_phone_infojobs()
 	else:
 		_fill_phone_health()
+
+
+## Trabajos fuera de casa de la app InfoJobs: cada uno paga monedas y sube un poco el ánimo.
+const INFOJOBS_JOBS: Array[Dictionary] = [
+	{"id": "mesera", "name": "Mesera de café", "pay": 25, "desc": "Atiende mesas en el cafetería del barrio."},
+	{"id": "repartidora", "name": "Repartidora ComidaYa", "pay": 30, "desc": "Lleva pedidos en moto por la ciudad."},
+	{"id": "masajista", "name": "Masajista de spa", "pay": 35, "desc": "Masajes en pareja con aceite tibio."},
+	{"id": "modelo", "name": "Modelo de sesión íntima", "pay": 45, "desc": "Poses para la Sex Shop Pulse (18+)."},
+]
+
+
+## Pantalla InfoJobs: lista de ofertas con chip «Trabajar» que paga al aceptar.
+func _fill_phone_infojobs() -> void:
+	var head := Label.new()
+	head.text = "InfoJobs · trabajos fuera de casa"
+	head.add_theme_font_size_override("font_size", 24)
+	head.add_theme_color_override("font_color", Color.WHITE)
+	_phone_body.add_child(head)
+	for job: Dictionary in INFOJOBS_JOBS:
+		var cid := str(job["id"])
+		var cpay := int(job["pay"])
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		var vb := VBoxContainer.new()
+		vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		vb.add_theme_constant_override("separation", 2)
+		row.add_child(vb)
+		var nm := Label.new()
+		nm.text = str(job["name"])
+		nm.add_theme_font_size_override("font_size", 19)
+		nm.add_theme_color_override("font_color", Color.WHITE)
+		vb.add_child(nm)
+		var ds := Label.new()
+		ds.text = "%s · +$%d" % [str(job["desc"]), cpay]
+		ds.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		ds.add_theme_font_size_override("font_size", 14)
+		ds.add_theme_color_override("font_color", Color("cbd5e1"))
+		vb.add_child(ds)
+		var b := UiKit.chip("Trabajar", true, func() -> void:
+			Sfx.play("coin", -4.0, 1.1)
+			job_accepted.emit(cid, cpay), Color("0e7c66"))
+		row.add_child(b)
+		_phone_body.add_child(row)
 
 
 func _fill_phone_home() -> void:
@@ -2562,6 +2609,10 @@ const PHONE_APPS: Array[Dictionary] = [
 		"key": "", "size": "7 MB", "desc": "Misiones del día, metas de vida y habilidades."},
 	{"id": "casino", "name": "Casino XP", "icon": "res://assets/ui/xp_icons/slots.png", "bg": Color("fff3d6"), "zoom": 1.0, "margin": 8.0,
 		"key": "slots", "size": "38 MB", "desc": "La tragaperras de día y el club de noche, en el bolsillo."},
+	{"id": "infojobs", "name": "InfoJobs", "icon": "res://assets/ui/icons/infojobs.png", "bg": Color("0e7c66"), "zoom": 1.1, "margin": 0.0,
+		"key": "", "size": "9 MB", "desc": "Trabajos fuera de casa: acepta ofertas y cobra al momento."},
+	{"id": "poker", "name": "Póker a prendas", "icon": "res://ui/icons/slot_seven.svg", "bg": Color("7a1f3d"), "zoom": 1.0, "margin": 10.0,
+		"key": "", "size": "12 MB", "desc": "Póker de tres cartas: gana y se queda desnuda; pierde y se viste."},
 ]
 
 
@@ -2581,6 +2632,10 @@ func set_phone_apps(ids: Array) -> void:
 
 func _launch_phone_app(aid: String) -> void:
 	match aid:
+		"infojobs":
+			_open_phone_app("infojobs")
+		"poker":
+			enter_poker.emit()
 		"quests":
 			open_phone(false)
 			open_quests(true)
