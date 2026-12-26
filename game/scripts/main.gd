@@ -73,6 +73,7 @@ const MILESTONE_ICONS := {
 }
 
 var sim := Biosim.new()
+var _plug_thrust_on := false
 var house: House
 var human: Human
 var hospital: Hospital
@@ -406,6 +407,8 @@ func _boot() -> void:
 	hud.enter_dance.connect(open_dance)
 	hud.enter_slots.connect(open_slots)
 	hud.enter_gym.connect(open_gym)
+	hud.plug_spot_cycle.connect(_on_plug_spot_cycle)
+	hud.plug_thrust_toggle.connect(_on_plug_thrust_toggle)
 	hud.enter_stargaze.connect(open_stargaze)
 	hud.slots_delta.connect(_on_slots_delta)
 	hud.slots_overlay.perk.connect(_on_slots_perk)
@@ -511,6 +514,10 @@ func _spawn_human(id: String) -> void:
 	character_id = id
 	human = Human.new()
 	human.set_plug(sim.plug_owned)
+	if sim.plug_owned and hud:
+		human.set_plug_spot(sim.plug_spot)
+		human.set_plug_thrust(_plug_thrust_on)
+		hud.set_plug_controls(true, sim.plug_spot, _plug_thrust_on)
 	human.name = "Human_" + id
 	add_child(human)
 	human.setup(id)
@@ -3191,6 +3198,26 @@ func _crawl_camera() -> void:
 		cam.set_shot("crawl")
 
 
+## Chip del HUD: cambia la posición del plug y la guarda en la partida.
+func _on_plug_spot_cycle() -> void:
+	if human == null:
+		return
+	var spot := human.cycle_plug_spot()
+	sim.plug_spot = spot
+	save()
+	hud.set_plug_controls(true, spot, _plug_thrust_on)
+	hud.say("Posición del plug: %s" % spot, 1.4)
+
+
+## Chip del HUD: enciende o apaga la actividad "sacar y meter".
+func _on_plug_thrust_toggle() -> void:
+	_plug_thrust_on = not _plug_thrust_on
+	if human:
+		human.set_plug_thrust(_plug_thrust_on)
+	hud.set_plug_controls(true, sim.plug_spot, _plug_thrust_on)
+	hud.say("Plug sacando y metiendo" if _plug_thrust_on else "Plug en reposo", 1.4)
+
+
 func buy_shop_item(item_id: String, price: int) -> void:
 	if not CountriesConfig.app_enabled(sim.country_id, "shop"):
 		hud.say("Tienda no disponible en esta zona", 1.6)
@@ -3222,6 +3249,9 @@ func buy_shop_item(item_id: String, price: int) -> void:
 		sim.plug_owned = true
 		if human:
 			human.set_plug(true)
+			human.set_plug_spot(sim.plug_spot)
+			human.set_plug_thrust(_plug_thrust_on)
+		hud.set_plug_controls(true, sim.plug_spot, _plug_thrust_on)
 		hud.pc_overlay.show_delivery()
 		hud.say("¡Plug rosa comprado! El repartidor va en camino", 1.8)
 	elif item_id.begins_with("ropa_"):

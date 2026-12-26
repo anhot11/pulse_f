@@ -25,6 +25,7 @@ var needs := {"hunger": 0.8, "sleep": 0.85, "energy": 0.85, "hygiene": 0.9, "fun
 var asleep := false
 var coins := 30
 var plug_owned := false
+var plug_spot := "culo"
 var country_id: String = "florida"
 ## Segundos acumulados hacia el próximo ingreso y la próxima ración, y hora Unix hasta la que
 ## ya se ha cobrado (evita cobrar dos veces moviendo el reloj del sistema).
@@ -324,6 +325,7 @@ func to_dict() -> Dictionary:
 		"asleep": asleep,
 		"coins": coins,
 		"plug_owned": plug_owned,
+		"plug_spot": plug_spot,
 		"country_id": country_id,
 		"country_stipend_t": country_stipend_t,
 		"country_ration_t": country_ration_t,
@@ -346,6 +348,7 @@ func from_dict(d: Dictionary) -> void:
 	asleep = bool(d.get("asleep", false))
 	coins = maxi(0, int(d.get("coins", coins)))
 	plug_owned = bool(d.get("plug_owned", false))
+	plug_spot = str(d.get("plug_spot", "culo"))
 	var cid_raw: Variant = d.get("country_id", CountriesConfig.DEFAULT_ID)
 	set_country(cid_raw if cid_raw is String else CountriesConfig.DEFAULT_ID)
 	country_stipend_t = clampf(_sane_zero(d.get("country_stipend_t", 0.0)), 0.0, 3600.0)

@@ -255,6 +255,11 @@ var _plug: Node3D
 var _plug_rng := RandomNumberGenerator.new()
 var _clench_t := -1.0
 var _clench_next := 4.0
+## Posición del plug ("culo" o "vagina") y actividad "sacar y meter".
+var _plug_spot := "culo"
+var _plug_thrust := false
+var _plug_phase := 0.0
+signal plug_spot_changed(spot: String)
 var _foot_swing := PackedFloat32Array([-1.0, -1.0])  # -1 apoyo, -2 apoyo sin paso, 0..1 vuelo
 var _foot_f0 := PackedFloat32Array([0.0, 0.0])
 var _foot_pos := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
@@ -1970,6 +1975,23 @@ func set_plug(on: bool) -> void:
 		_plug.visible = on
 
 
+## Cambia la posición del plug (culo o vagina) y avisa por señal.
+func cycle_plug_spot() -> String:
+	_plug_spot = "vagina" if _plug_spot == "culo" else "culo"
+	plug_spot_changed.emit(_plug_spot)
+	return _plug_spot
+
+
+## Fija la posición directamente ("culo" o "vagina"); cualquier otra cae en "culo".
+func set_plug_spot(s: String) -> void:
+	_plug_spot = "vagina" if s == "vagina" else "culo"
+
+
+## Enciende o apaga la actividad "sacar y meter".
+func set_plug_thrust(on: bool) -> void:
+	_plug_thrust = on
+
+
 ## Malla low-poly barata: bulbo rosa y vástago metálico, sin texturas que decodificar.
 func _make_plug() -> Node3D:
 	var root := Node3D.new()
@@ -2002,10 +2024,21 @@ func _make_plug() -> Node3D:
 	stem.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 	stem.position = Vector3(0.0, -0.012, -0.03)
 	root.add_child(stem)
+	# Tocar el plug en 3D cambia la posición (culo <-> vagina).
+	var hit := Area3D.new()
+	hit.input_ray_pickable = true
+	var shape := CollisionShape3D.new()
+	var sph := SphereShape3D.new()
+	sph.radius = 0.1
+	shape.shape = sph
+	hit.add_child(shape)
+	hit.input_event.connect(func(_cam: Camera3D, _ev: InputEvent) -> void: cycle_plug_spot())
+	root.add_child(hit)
 	return root
 
 
-## Pulso ocasional: el plug late y se desliza un poco atrás/adelante como un apriete suave.
+## Posición y "sacar y meter": el plug se apoya en el sitio elegido, late con un apriete
+## suave y, con la actividad encendida, se desliza hacia dentro y fuera sobre el eje.
 func _update_plug(delta: float) -> void:
 	if not _plug_on or _plug == null:
 		return
@@ -2020,9 +2053,13 @@ func _update_plug(delta: float) -> void:
 		if _clench_t > 0.7:
 			_clench_t = -1.0
 	var k := sin(clampf(_clench_t / 0.7, 0.0, 1.0) * PI) if _clench_t >= 0.0 else 0.0
+	if _plug_thrust:
+		_plug_phase += delta * 2.4
+	var thrust := sin(_plug_phase) * 0.035 if _plug_thrust else 0.0
 	var fwd := Vector3(sin(_yaw), 0.0, cos(_yaw))
-	_plug.position = pelvis_local(0.0) - fwd * (0.085 + 0.012 * k) + Vector3(0.0, 0.02, 0.0)
-	_plug.scale = Vector3.ONE * (1.0 + 0.12 * k)
+	var base_off := -0.085 if _plug_spot == "culo" else 0.075
+	_plug.position = pelvis_local(0.0) + fwd * (base_off + thrust) + Vector3(0.0, 0.02, 0.0)
+	_plug.scale = Vector3.ONE * (1.0 + 0.12 * k + 0.05 * absf(thrust) / 0.035)
 	_plug.rotation = Vector3(0.0, _yaw, 0.0)
 
 

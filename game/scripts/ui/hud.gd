@@ -17,6 +17,8 @@ signal enter_tv
 signal enter_dance
 signal enter_slots
 signal enter_gym
+signal plug_spot_cycle
+signal plug_thrust_toggle
 signal enter_stargaze
 signal slots_delta(delta_coins: int, msg: String)
 signal dance_picked(style_id: String)
@@ -115,6 +117,9 @@ var slots_overlay: SlotsOverlay
 var _last_plants: Array = []
 var dance_bar: PanelContainer
 var patio_exit_bar: PanelContainer
+var _plug_bar: HBoxContainer
+var _plug_spot_chip: Button
+var _plug_thrust_chip: Button
 var _patio_exit_lbl: Label
 var _patio_exit_btn: Button
 var _sofa_tv_btn: Button
@@ -202,6 +207,15 @@ var _settings_col: VBoxContainer
 var _room_lbl_min_w := 230.0
 
 
+## Muestra la barra del plug en el HUD y sincroniza los textos de posición y actividad.
+func set_plug_controls(on: bool, spot := "culo", thrust := false) -> void:
+	if _plug_bar == null:
+		return
+	_plug_bar.visible = on
+	_plug_spot_chip.text = "Plug: %s" % spot
+	_plug_thrust_chip.text = "Parar movimiento" if thrust else "Sacar y meter"
+
+
 func _ready() -> void:
 	layer = 10
 	UiKit.sync_canvas(get_window())
@@ -269,6 +283,17 @@ func _ready() -> void:
 	col.add_child(dance_bar)
 	patio_exit_bar = _build_patio_exit_bar()
 	col.add_child(patio_exit_bar)
+	_plug_bar = HBoxContainer.new()
+	_plug_bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	_plug_bar.add_theme_constant_override("separation", 10)
+	_plug_bar.visible = false
+	col.add_child(_plug_bar)
+	_plug_spot_chip = UiKit.chip("Plug: culo", false, func() -> void: plug_spot_cycle.emit(), Color("e0559a"))
+	_plug_spot_chip.add_theme_font_size_override("font_size", 18)
+	_plug_bar.add_child(_plug_spot_chip)
+	_plug_thrust_chip = UiKit.chip("Sacar y meter", false, func() -> void: plug_thrust_toggle.emit(), Color("e0559a"))
+	_plug_thrust_chip.add_theme_font_size_override("font_size", 18)
+	_plug_bar.add_child(_plug_thrust_chip)
 	_nav_box = BoxContainer.new()
 	_nav_box.vertical = true
 	_nav_box.alignment = BoxContainer.ALIGNMENT_CENTER
