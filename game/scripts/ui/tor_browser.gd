@@ -223,19 +223,14 @@ func _wifi_error(q: String) -> void:
 
 const PHIDE_SHADER := """
 shader_type canvas_item;
-// Vista «cifrada»: bloques pixelados que se abren al tocar (reveal 0 -> 1).
+// Vista «cifrada»: la foto se pixela por bloques y se descifra al tocar (reveal 0 -> 1).
 uniform float reveal = 0.0;
 void fragment() {
-	float px = mix(12.0, 48.0, reveal);
+	float px = mix(10.0, 64.0, reveal);
 	vec2 uv = floor(UV * px) / px + 0.5 / px;
-	vec3 pink = vec3(0.98, 0.30, 0.60);
-	vec3 violet = vec3(0.45, 0.12, 0.85);
-	vec3 base = mix(pink, violet, uv.y);
-	float wave = 0.5 + 0.5 * sin(uv.x * 18.8496 + uv.y * 4.0 + TIME * 1.2);
-	vec3 col = base * (0.75 + 0.25 * wave);
-	float scan = 0.90 + 0.10 * sin(UV.y * 240.0 + TIME * 6.0);
-	col *= mix(scan, 1.0, reveal);
-	COLOR = vec4(col, 1.0);
+	vec3 col = texture(TEXTURE, uv).rgb;
+	float scan = 0.92 + 0.08 * sin(UV.y * 220.0 + TIME * 5.0);
+	COLOR = vec4(col * mix(scan, 1.0, reveal), 1.0);
 }
 """
 
@@ -245,27 +240,44 @@ void fragment() {
 func _phide() -> void:
 	var wrap := VBoxContainer.new()
 	add_child(wrap)
-	var c := ColorRect.new()
-	c.custom_minimum_size = Vector2(0, 230)
-	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	c.mouse_filter = Control.MOUSE_FILTER_STOP
+	wrap.add_child(_sexshop_strip())
+	# Galería cifrada: cuatro fotos pixeladas hasta que el jugador toca una para descifrarlas.
+	var grid := UiKit.grid(2)
+	var mat := _phide_material()
+	for i in 4:
+		var pic := TextureRect.new()
+		pic.texture = load("res://assets/ui/ph/photo_%d.jpg" % (i + 1))
+		pic.custom_minimum_size = Vector2(0, 150)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		pic.material = mat
+		pic.mouse_filter = Control.MOUSE_FILTER_STOP
+		pic.gui_input.connect(func(_e: InputEvent) -> void: _reveal_ph(mat))
+		grid.add_child(pic)
+	wrap.add_child(grid)
+	wrap.add_child(_label("Vista cifrada · toca cualquier foto para descifrarla (protege de miradas de lado)", 15, INK))
+
+
+## Material compartido de la galería: el shader pixela las fotos hasta descifrarlas.
+func _phide_material() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
 	var sh := Shader.new()
 	sh.code = PHIDE_SHADER
-	var m := ShaderMaterial.new()
 	m.shader = sh
 	m.set_shader_parameter("reveal", 0.0)
-	c.material = m
-	c.gui_input.connect(func(e: InputEvent) -> void:
-		if e is InputEventMouseButton and (e as InputEventMouseButton).pressed:
-			var tw := create_tween()
-			tw.tween_method(func(v: float) -> void: m.set_shader_parameter("reveal", v), 0.0, 1.0, 0.8))
-	wrap.add_child(c)
-	wrap.add_child(_ad_banner())
-	wrap.add_child(_label("Vista cifrada · toca la imagen para descifrarla (protege de miradas de lado)", 15, INK))
+	return m
 
 
-## Anuncio de la Sex Shop en la web cifrada: el botón lleva a la Tienda de la PC.
-func _ad_banner() -> PanelContainer:
+## Descifra la galería: reveal 0 -> 1 con un solo tween para las cuatro fotos.
+func _reveal_ph(mat: ShaderMaterial) -> void:
+	if float(mat.get_shader_parameter("reveal")) >= 1.0:
+		return
+	var tw := create_tween()
+	tw.tween_method(func(v: float) -> void: mat.set_shader_parameter("reveal", v), 0.0, 1.0, 0.8)
+
+
+## Franja del Sex Shop dentro de pornhub: cuatro miniaturas con nombre y botón a la Tienda.
+func _sexshop_strip() -> PanelContainer:
 	var p := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color("1a0b2b")
@@ -274,14 +286,30 @@ func _ad_banner() -> PanelContainer:
 	sb.set_corner_radius_all(10)
 	sb.set_content_margin_all(10)
 	p.add_theme_stylebox_override("panel", sb)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 8)
+	p.add_child(vb)
+	vb.add_child(_label("SEX SHOP PULSE · lo más vendido", 17, Color("ff9ecb")))
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	p.add_child(row)
-	var l := _label("ANUNCIO · Sex Shop Pulse: el plug rosa, entregado en 5 min", 15, Color("ff9ecb"))
-	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(l)
-	var b := UiKit.chip("Comprar", true, func() -> void: popup.emit("ad_plug"), Color("e0559a"))
-	row.add_child(b)
+	row.add_theme_constant_override("separation", 8)
+	vb.add_child(row)
+	var names: Array[String] = ["Trío de toys", "Cesta rosa", "Plug diamante", "Plug corazón"]
+	for i in 4:
+		var cell := VBoxContainer.new()
+		cell.add_theme_constant_override("separation", 2)
+		var ic := TextureRect.new()
+		ic.texture = load("res://assets/ui/ph/shop_%d.jpg" % (i + 1))
+		ic.custom_minimum_size = Vector2(0, 84)
+		ic.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cell.add_child(ic)
+		var nm := _label(str(names[i]), 13, INK)
+		cell.add_child(nm)
+		row.add_child(cell)
+	var b := UiKit.chip("Comprar en la Tienda", true, func() -> void: popup.emit("ad_plug"), Color("e0559a"))
+	vb.add_child(b)
 	return p
 
 
